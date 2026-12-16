@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calendario corso G 26/27</title>
+<meta name="claude:search" content="Calendario del corso G 2026/27 con date di appelli ed esoneri, inizio delle lezioni e festività. Mostra il conto alla rovescia del prossimo esame e si filtra per materia.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:light-dark(#fff,#0e1220);--ink:light-dark(#121521,#eef0f7);--mute:light-dark(#5b6072,#9aa0b5);--line:light-dark(#e4e6ee,#262c40);--card:light-dark(#f5f6fa,#161b2c);--warn:light-dark(#fff4d6,#2e2610);--warnink:light-dark(#6b4e00,#f3d27a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:860px;margin:auto;padding:32px max(5vw,16px) 64px}
+h1,h2,h3,.big,.d{font-family:Archivo,system-ui,sans-serif;line-height:1.1}
+h1{font-size:clamp(30px,6vw,46px);margin:0 0 20px}
+.hero{padding:22px;border-radius:18px;margin-bottom:14px}
+.big{font-size:clamp(52px,13vw,96px);font-weight:800}
+.hero h2{margin:0;font-size:24px}.hero p{margin:4px 0 0}
+.starts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+.starts div{background:var(--card);border-radius:12px;padding:12px;font-size:13px;color:var(--mute)}
+.starts b{display:block;font:800 22px Archivo,sans-serif;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:99px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}
+.notes{background:var(--warn);color:var(--warnink);border-radius:14px;padding:12px 18px 12px 34px;font-size:14px}
+h3{margin:30px 0 8px;font-size:21px}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.past{opacity:.4}
+.d{text-align:right;font-size:28px;font-weight:800}
+.d small{display:block;font:600 12px Inter,sans-serif;color:var(--mute)}
+.tag{display:inline-block;font-weight:700;font-size:15px;padding:4px 11px;border-radius:8px;margin-right:8px}
+.meta{font-size:14px;color:var(--mute)}
+footer{margin-top:32px;font-size:13px;color:var(--mute)}
+@media(max-width:480px){.starts{grid-template-columns:1fr}.starts b{display:inline;margin-right:8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Calendario corso G 26/27</h1>
+<div class="hero" id="hero"></div>
+<div class="starts" id="starts"></div>
+<div class="chips" id="chips" role="group" aria-label="Filtra"></div>
+<ul class="notes">
+<li>A gennaio–febbraio gli appelli di Chimica, Fisica ed Economia sono quelli dell’anno precedente.</li>
+<li>Ad aprile Economia e Chimica (anno precedente) possono sovrapporsi con esami del I semestre.</li>
+<li>Il calendario indica possibili scambi o spostamenti di date: ricontrolla prima di ogni sessione.</li>
+</ul>
+<div id="list"></div>
+<footer>Calendario a cura di Marco Giannotti · <a href="admin.html" style="color:inherit">Admin</a></footer>
+</div>
+<script>
+const S={an:['Analisi','#d81b9c'],geo:['Geometria','#d3231b'],inf:['Informatica','#f2c400'],fis:['Fisica','#0d8043'],chi:['Chimica','#0b69b7'],eco:['Economia','#111']};
+const W='Settimana esoneri/esami',P='Tra parentesi nel calendario';
+let EV=[];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const M=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'],G=['dom','lun','mar','mer','gio','ven','sab'];
+const p=s=>new Date(s+'T00:00'),today=new Date().setHours(0,0,0,0),diff=s=>Math.round((p(s)-today)/864e5);
+const fg=k=>k==='inf'?'#3b2f00':'#fff';
+let f='all';
+function row(x){x={...x,n:esc(x.n)};const a=p(x.d),b=p(x.e),s=S[x.k];
+const range=x.e!==x.d?`fino a ${G[b.getDay()]} ${b.getDate()} ${M[b.getMonth()]}`:'';
+return `<div class="row${diff(x.e)<0?' past':''}"><div class="d">${a.getDate()}<small>${G[a.getDay()]} ${M[a.getMonth()]}</small></div><div>${s?`<span class="tag" style="background:${s[1]};color:${fg(x.k)}">${s[0]}</span>`:`<b>${x.n}</b> `}<span class="meta">${[s?x.n:'',range].filter(Boolean).join(', ')}</span></div></div>`}
+function render(){
+const items=(f==='all'?EV.slice():EV.filter(x=>x.k===f)).sort((a,b)=>a.d.localeCompare(b.d));
+let m='';list.innerHTML=items.map(x=>{const a=p(x.d),t=a.toLocaleDateString('it-IT',{month:'long',year:'numeric'});const h=t!==m?`<h3>${(m=t)[0].toUpperCase()+t.slice(1)}</h3>`:'';return h+row(x)}).join('');
+const n=items.find(x=>diff(x.e)>=0),s=n&&S[n.k],g=n?Math.max(0,diff(n.d)):0;
+hero.style.background=s?s[1]:'var(--card)';hero.style.color=s?fg(n.k):'var(--ink)';
+hero.innerHTML=n?`<div class="big">${g||'Oggi'}${g?` <span style="font-size:20px">${g===1?'giorno':'giorni'}</span>`:''}</div><h2>${s?'Prossimo esame: '+s[0]:esc(n.n)}</h2><p>${p(n.d).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>`:'<h2>Nessun’altra data in calendario</h2>';
+chips.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f))}
+chips.innerHTML=[['all','Tutto'],...Object.entries(S).map(([k,v])=>[k,`<span class="dot" style="background:${v[1]}"></span>${v[0]}`]),['lez','Lezioni e feste']].map(([k,l])=>`<button data-f="${k}">${l}</button>`).join('');
+chips.onclick=e=>{const b=e.target.closest('button');if(b){f=b.dataset.f;try{localStorage.setItem('g-filtro',f)}catch(e){}render()}};
+try{f=localStorage.getItem('g-filtro')||'all'}catch(e){}
+fetch('eventi.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{EV=j;
+starts.innerHTML=EV.filter(x=>x.k==='lez'&&/^(inizio|ripresa)/i.test(x.n)&&diff(x.d)>=0).sort((a,b)=>a.d.localeCompare(b.d)).slice(0,3).map(x=>`<div><b>${p(x.d).toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'})}</b>${esc(x.n)}</div>`).join('');
+render()}).catch(()=>{list.textContent='Impossibile caricare eventi.json'});
+</script>
+</body>
+</html>

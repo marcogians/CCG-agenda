@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin calendario</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.4 system-ui,sans-serif;max-width:640px;margin:auto;padding:20px}
+input,select,button{font:inherit;min-height:44px;padding:0 10px;width:100%;box-sizing:border-box;margin:4px 0}
+button{cursor:pointer;font-weight:600}
+fieldset{border:1px solid #8886;border-radius:12px;margin:0 0 16px}
+li{display:flex;gap:6px;align-items:center;border-top:1px solid #8884;padding:4px 0}
+li span{flex:1}li button{width:auto}
+ul{padding:0}
+#msg{position:sticky;bottom:0;background:Canvas;padding:8px 0}
+</style></head><body>
+<h1>Admin calendario</h1>
+<form id="login"><fieldset><legend>Accesso</legend>
+<input id="pw" type="password" placeholder="Password" required autocomplete="current-password">
+<button>Entra</button></fieldset></form>
+<form id="setup" hidden><fieldset><legend>Prima configurazione (una volta sola)</legend>
+<input id="owner" placeholder="Nome utente GitHub" required>
+<input id="repo" placeholder="Nome del repository" required>
+<input id="branch" value="main" required>
+<input id="token" type="password" placeholder="Token (github_pat_…)" required autocomplete="off">
+<input id="newpw" type="password" placeholder="Password admin" required minlength="10" autocomplete="new-password">
+<input id="newpw2" type="password" placeholder="Ripeti la password" required autocomplete="new-password">
+<button>Salva accesso</button></fieldset></form>
+<button id="redo" type="button">Cambia token o password</button>
+<div id="app" hidden>
+<form id="form"><fieldset><legend id="title">Nuovo evento</legend>
+<select id="k"><option value="an">Analisi</option><option value="geo">Geometria</option><option value="inf">Informatica</option><option value="fis">Fisica</option><option value="chi">Chimica</option><option value="eco">Economia</option><option value="lez">Lezioni e feste</option></select>
+<label>Inizio<input id="d" type="date" required></label>
+<label>Fine (facoltativa)<input id="e" type="date"></label>
+<input id="n" placeholder="Descrizione (obbligatoria per lezioni e feste)">
+<button id="ok">Aggiungi</button>
+<button type="button" id="cancel">Annulla</button></fieldset></form>
+<button id="save">Pubblica le modifiche su GitHub</button>
+<ul id="list"></ul></div>
+<p id="msg" role="status"></p>
+<script>
+let EV=[],sha,edit=null,dirty=false,target;
+const say=t=>msg.textContent=t;
+const guess=location.hostname.endsWith('.github.io')?[location.hostname.split('.')[0],location.pathname.split('/')[1]]:['',''];
+owner.value=guess[0];repo.value=guess[1].endsWith('.html')?guess[0]+'.github.io':guess[1];
+async function api(t,opt={}){
+  const r=await fetch(t.url+(opt.method?'':'?ref='+encodeURIComponent(t.branch)),{...opt,cache:'no-store',headers:{Authorization:'Bearer '+t.token,Accept:'application/vnd.github+json'}});
+  if(!r.ok)throw new Error(r.status===401?'Token non valido o scaduto':r.status===404?'Repository, branch o eventi.json non trovato (o il token non vi ha accesso)':r.status===409?'Il file è cambiato su GitHub: ricarica gli eventi e ripeti la modifica':r.status===403?'Permesso negato: serve Contents in lettura e scrittura':'Errore GitHub '+r.status);
+  return r.json();
+}
+function draw(){
+  EV.sort((a,b)=>a.d.localeCompare(b.d));
+  list.replaceChildren(...EV.map(x=>{
+    const li=document.createElement('li'),s=document.createElement('span');
+    s.textContent=x.d+(x.e!==x.d?' → '+x.e:'')+' · '+k.querySelector(`[value="${x.k}"]`)?.text+(x.n?' · '+x.n:'');
+    const b=(label,fn)=>{const el=document.createElement('button');el.textContent=label;el.onclick=fn;return el};
+    li.append(s,b('Modifica',()=>{edit=x;k.value=x.k;d.value=x.d;e.value=x.e;n.value=x.n;title.textContent='Modifica evento';ok.textContent='Conferma modifica';form.scrollIntoView()}),
+      b('Elimina',()=>{if(!confirm('Eliminare questo evento?'))return;EV.splice(EV.indexOf(x),1);if(edit===x)reset();changed()}));
+    return li}));
+}
+function reset(){form.reset();edit=null;title.textContent='Nuovo evento';ok.textContent='Aggiungi'}
+function changed(){dirty=true;draw();say('Modifiche non ancora pubblicate')}
+cancel.onclick=reset;
+const enc=new TextEncoder(),b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function key(p,salt){
+  const m=await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+const at=(c,file)=>({url:`https://api.github.com/repos/${c.owner}/${c.repo}/contents/${file}`,branch:c.branch,token:c.token});
+async function open_(c){
+  const t=at(c,'eventi.json'),f=await api(t);
+  EV=JSON.parse(new TextDecoder().decode(un(f.content.replace(/\s/g,''))));
+  sha=f.sha;target=t;dirty=false;app.hidden=false;login.hidden=setup.hidden=redo.hidden=true;reset();draw();say(EV.length+' eventi caricati');
+}
+let box=null;
+fetch('accesso.json',{cache:'no-store'}).then(async r=>{
+  if(r.ok)box=await r.json();
+  else if(r.status===404){login.hidden=redo.hidden=true;setup.hidden=false}
+  else throw 0;
+}).catch(()=>say('Impossibile leggere accesso.json: ricarica la pagina'));
+redo.onclick=()=>{login.hidden=redo.hidden=true;setup.hidden=false};
+login.onsubmit=async ev=>{ev.preventDefault();
+  if(!box)return say('Attendi un momento e riprova');
+  say('Verifico…');let c;
+  try{c=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(box.iv)},await key(pw.value,un(box.salt)),un(box.data))))}
+  catch{return say('Password errata')}
+  try{await open_(c);pw.value=''}catch(err){say(err.message)}
+};
+setup.onsubmit=async ev=>{ev.preventDefault();
+  if(newpw.value!==newpw2.value)return say('Le due password non coincidono');
+  const c={owner:owner.value.trim(),repo:repo.value.trim(),branch:branch.value.trim(),token:token.value.trim()};
+  say('Configuro…');
+  try{
+    await api(at(c,'eventi.json'));
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(newpw.value,salt),enc.encode(JSON.stringify(c)));
+    const t=at(c,'accesso.json'),old=await api(t).catch(()=>null);
+    await api(t,{method:'PUT',body:JSON.stringify({message:'Configura accesso admin',branch:c.branch,sha:old?.sha,content:btoa(JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(data)}))})});
+    setup.reset();await open_(c);say('Accesso salvato. Tra un paio di minuti basterà la password.');
+  }catch(err){say(err.message)}
+};
+form.onsubmit=ev=>{ev.preventDefault();
+  const x={k:k.value,d:d.value,e:e.value||d.value,n:n.value.trim()};
+  if(x.e<x.d)return say('La data di fine precede quella di inizio');
+  if(x.k==='lez'&&!x.n)return say('Scrivi una descrizione');
+  if(edit)Object.assign(edit,x);else EV.push(x);
+  reset();changed();
+};
+save.onclick=async()=>{
+  save.disabled=true;say('Pubblico…');
+  const bytes=new TextEncoder().encode('[\n'+EV.map(x=>JSON.stringify(x)).join(',\n')+'\n]\n');
+  try{const r=await api(target,{method:'PUT',body:JSON.stringify({message:'Aggiorna eventi',branch:target.branch,sha,content:btoa(String.fromCharCode(...bytes))})});
+    sha=r.content.sha;dirty=false;say('Pubblicato. Il sito si aggiorna in un paio di minuti.')
+  }catch(err){say(err.message)}
+  save.disabled=false;
+};
+onbeforeunload=ev=>{if(dirty)ev.preventDefault()};
+</script></body></html>
