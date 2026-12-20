@@ -114,19 +114,34 @@ footer{font-size:12px}
 .bar .chips{flex:1;flex-wrap:nowrap;justify-content:center}
 .bar .chips button{white-space:nowrap;min-height:34px;padding:0 11px;font-size:13px}
 .bar .chips .dot{margin-right:5px}
-@media(min-width:1100px){.drawer,.scrim{display:none}}
-@media(max-width:1099px){.bar .chips{display:none}.mb{display:grid}.bar h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}}
 .drawer{overflow-y:auto}
 .drawer .chips{flex:none;overflow:visible}
 .dot,.tag::before{box-shadow:0 0 0 1.5px light-dark(rgba(0,0,0,.14),rgba(255,255,255,.55))}
+.bar{max-width:860px}
+.mb{display:grid}
+.bar h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mbt{display:none}
+@media(min-width:761px){
+.mb{display:inline-flex;align-items:center;gap:8px;width:auto;padding:0 16px;border-radius:99px;margin-left:0;order:2}
+.mb svg{display:none}.mbt{display:inline}
+.mb::after{content:"▾";font-size:12px;transition:transform .3s}
+.dopen .mb::after{transform:rotate(180deg)}
+.badge{position:static}
+.bar h1{order:1}.thb{order:3}
+.drawer{bottom:auto;width:260px;max-height:min(70vh,520px);border-radius:22px;padding:12px;transform:translateY(-8px) scale(.98);transform-origin:top right;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.dopen .drawer{opacity:1;transform:none;pointer-events:auto}
+.dtop{display:none}
+.scrim{background:transparent}
+.staff{margin-top:8px}
+}
+@media(max-width:600px){.nav{margin-bottom:18px}}
 </style>
 </head>
 <body>
 <div class="nav" id="nav">
 <div class="bar glass">
-<button id="mb" class="mb" type="button" aria-label="Filtra per materia" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="mbl" class="badge"></span></button>
+<button id="mb" class="mb" type="button" aria-label="Filtra per materia" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="mbt">Materie</span><span id="mbl" class="badge"></span></button>
 <h1>Corso G 26/27</h1>
-<div class="chips" id="chips" role="group" aria-label="Filtra per materia"></div>
 <button id="th" type="button" class="thb glass" role="switch" aria-checked="false" aria-label="Modalità scura" title="Modalità scura"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button></div>
 </div>
 <div class="scrim" id="scrim"></div>
@@ -158,7 +173,11 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const M=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'],G=['dom','lun','mar','mer','gio','ven','sab'];
 const p=s=>new Date(s+'T00:00'),today=new Date().setHours(0,0,0,0),diff=s=>Math.round((p(s)-today)/864e5);
 const fg=k=>k==='inf'?'#3b2f00':'#fff';
-let F=[];const dw=o=>{document.body.classList.toggle('dopen',o);document.body.style.overflow=o?'hidden':'';mb.setAttribute('aria-expanded',o);drawer.inert=!o};mb.onclick=()=>dw(true);dclose.onclick=scrim.onclick=()=>dw(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')dw(false)});dw(false);const ok=x=>!F.length||F.includes(x.k);
+let F=[];const desk=matchMedia('(min-width:761px)');
+const dw=o=>{document.body.classList.toggle('dopen',o);
+  if(o&&desk.matches){const r=mb.getBoundingClientRect(),w=drawer.offsetWidth||260;drawer.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';drawer.style.top=(r.bottom+10)+'px'}else{drawer.style.left=drawer.style.top=''}
+  document.body.style.overflow=o&&!desk.matches?'hidden':'';mb.setAttribute('aria-expanded',o);drawer.inert=!o};
+desk.addEventListener('change',()=>dw(false));mb.onclick=()=>dw(true);dclose.onclick=scrim.onclick=()=>dw(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')dw(false)});dw(false);const ok=x=>!F.length||F.includes(x.k);
 function row(x){x={...x,n:esc(x.n)};const a=p(x.d),b=p(x.e),s=S[x.k],g=diff(x.d),past=diff(x.e)<0;
 const ee=diff(x.e),when=past?(ee===-1?'Ieri':`${-ee} giorni fa`):g<=0?(x.e===x.d?'Oggi':'In corso'):g===1?'Domani':`tra ${g} giorni`;
 const range=x.e!==x.d?`fino a ${G[b.getDay()]} ${b.getDate()} ${M[b.getMonth()]}`:'';
@@ -166,10 +185,10 @@ return `<article class="ev glass${past?' past':''}" data-d="${x.d}" style="--c:$
 function render(){
 const items=EV.filter(ok).sort((a,b)=>a.d.localeCompare(b.d));
 list.innerHTML=Object.entries(items.reduce((g,x)=>{const t=p(x.d).toLocaleDateString('it-IT',{month:'long',year:'numeric'});(g[t]=g[t]||[]).push(x);return g},{})).map(([t,xs])=>`<section class="mese"><h3>${t[0].toUpperCase()+t.slice(1)}</h3>${xs.map(x=>row(x)).join('')}</section>`).join('');
-fx();drawCal();document.querySelectorAll('#chips button,#chipsM button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.f==='all'?!F.length:F.includes(b.dataset.f))));mbl.textContent=F.length||''}
-function buildChips(){chips.innerHTML=chipsM.innerHTML=[['all','Tutto'],...Object.entries(S).map(([k,v])=>[k,`<span class="dot" style="background:${v[1]}"></span>${v[0]}`]),['lez','Lezioni e feste']].map(([k,l])=>`<button data-f="${k}">${l}</button>`).join('')}
+fx();drawCal();document.querySelectorAll('#chipsM button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.f==='all'?!F.length:F.includes(b.dataset.f))));mbl.textContent=F.length||''}
+function buildChips(){chipsM.innerHTML=[['all','Tutto'],...Object.entries(S).map(([k,v])=>[k,`<span class="dot" style="background:${v[1]}"></span>${v[0]}`]),['lez','Lezioni e feste']].map(([k,l])=>`<button data-f="${k}">${l}</button>`).join('')}
 buildChips();
-chips.onclick=chipsM.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.f;F=k==='all'?[]:F.includes(k)?F.filter(x=>x!==k):[...F,k];try{localStorage.setItem('g-filtri',JSON.stringify(F))}catch(e){}render()};
+chipsM.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.f;F=k==='all'?[]:F.includes(k)?F.filter(x=>x!==k):[...F,k];try{localStorage.setItem('g-filtri',JSON.stringify(F))}catch(e){}render()};
 try{F=JSON.parse(localStorage.getItem('g-filtri')||'[]').filter(k=>typeof k==='string')}catch(e){F=[]}
 fetch('materie.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null).then(m=>{
   if(Array.isArray(m)){const ok_=m.filter(x=>x&&/^[a-z0-9_-]+$/i.test(x.k)&&x.k!=='lez'&&String(x.nome||'').trim());
