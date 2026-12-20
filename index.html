@@ -135,6 +135,19 @@ footer{font-size:12px}
 .staff{margin-top:8px}
 }
 @media(max-width:600px){.nav{margin-bottom:18px}}
+.calrow{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;align-items:start;margin-bottom:14px}
+.calrow .cal{margin:0}
+.mlist .dh{margin:2px 0 10px;font-size:16px}
+.mlist .meta{display:block;padding:8px 4px}
+.ev.hl{outline:2px solid var(--ink);outline-offset:-2px}
+@media(max-width:760px){.calrow{grid-template-columns:1fr}.calrow .cal{margin:0 auto}}
+.wrap{max-width:940px}
+.calrow{grid-template-columns:350px minmax(0,1fr)}
+.mlist .ev{grid-template-columns:58px minmax(0,1fr);gap:12px;padding:10px 12px}
+.mlist .when{grid-column:2;justify-self:start}
+.mlist .dt b{font-size:24px}
+@media(max-width:760px){.calrow{grid-template-columns:1fr}}
+.mlist .ev{row-gap:2px}
 </style>
 </head>
 <body>
@@ -156,12 +169,14 @@ footer{font-size:12px}
 <li>Ad aprile Economia e Chimica (anno precedente) possono sovrapporsi con esami del I semestre.</li>
 <li>Il calendario indica possibili scambi o spostamenti di date: ricontrolla prima di ogni sessione.</li>
 </ul>
+<div class="calrow">
 <section class="cal glass" id="calbox">
 <div class="ch"><button id="cpv" aria-label="Mese precedente">‹</button><div><b id="cmt"></b></div><button id="cto">Oggi</button><button id="cnx" aria-label="Mese successivo">›</button></div>
 <div class="wd"><i>Lun</i><i>Mar</i><i>Mer</i><i>Gio</i><i>Ven</i><i>Sab</i><i>Dom</i></div>
 <div class="cg" id="cg"></div>
-<div id="cday"></div>
 </section>
+<div class="mlist" id="mlist"></div>
+</div>
 <h2 class="lh">Tutti gli eventi</h2><div id="list"></div>
 <footer>Calendario a cura di Marco Giannotti · <a href="admin.html" style="color:inherit">Personale federato</a></footer>
 </div>
@@ -181,7 +196,7 @@ desk.addEventListener('change',()=>dw(false));mb.onclick=()=>dw(true);dclose.onc
 function row(x){x={...x,n:esc(x.n)};const a=p(x.d),b=p(x.e),s=S[x.k],g=diff(x.d),past=diff(x.e)<0;
 const ee=diff(x.e),when=past?(ee===-1?'Ieri':`${-ee} giorni fa`):g<=0?(x.e===x.d?'Oggi':'In corso'):g===1?'Domani':`tra ${g} giorni`;
 const range=x.e!==x.d?`fino a ${G[b.getDay()]} ${b.getDate()} ${M[b.getMonth()]}`:'';
-return `<article class="ev glass${past?' past':''}" data-d="${x.d}" style="--c:${s?s[1]:'#8a93ff'}"><div class="dt"><b>${a.getDate()}</b><small>${G[a.getDay()]} ${M[a.getMonth()]}</small></div><div><span class="tag">${s?esc(s[0]):x.n}</span><span class="meta">${[s?x.n:'',range].filter(Boolean).join(' · ')}</span></div>${when?`<span class="when">${when}</span>`:''}</article>`}
+return `<article class="ev glass${past?' past':''}" data-d="${x.d}" data-e="${x.e}" style="--c:${s?s[1]:'#8a93ff'}"><div class="dt"><b>${a.getDate()}</b><small>${G[a.getDay()]} ${M[a.getMonth()]}</small></div><div><span class="tag">${s?esc(s[0]):x.n}</span><span class="meta">${[s?x.n:'',range].filter(Boolean).join(' · ')}</span></div>${when?`<span class="when">${when}</span>`:''}</article>`}
 function render(){
 const items=EV.filter(ok).sort((a,b)=>a.d.localeCompare(b.d));
 list.innerHTML=Object.entries(items.reduce((g,x)=>{const t=p(x.d).toLocaleDateString('it-IT',{month:'long',year:'numeric'});(g[t]=g[t]||[]).push(x);return g},{})).map(([t,xs])=>`<section class="mese"><h3>${t[0].toUpperCase()+t.slice(1)}</h3>${xs.map(x=>row(x)).join('')}</section>`).join('');
@@ -221,11 +236,12 @@ function drawCal(dir){
   drawDay();
 }
 function drawDay(){
-  if(!sel){cday.innerHTML='<p class="meta" style="margin:12px 0 0;text-align:center">Tocca un giorno per vedere gli eventi</p>';return}
-  const es=evOn(sel),t=new Date(sel+'T00:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
-  cday.innerHTML=`<p class="dh">${t}</p>`+(es.length?es.map(x=>row(x)).join(''):'<p class="meta">Nessun evento in questa data</p>');
-  cday.querySelectorAll('.ev').forEach(e=>e.classList.add('in'));
+  const y=Math.floor(cm/12),m=cm%12,a=ymd(y,m,1),z=ymd(y,m,new Date(y,m+1,0).getDate());
+  const es=EV.filter(x=>ok(x)&&x.d<=z&&x.e>=a).sort((u,v)=>u.d.localeCompare(v.d));
+  mlist.innerHTML=`<p class="dh">Eventi del mese · ${es.length}</p>`+(es.length?es.map(x=>row(x)).join(''):'<p class="meta">Nessun evento in questo mese</p>');
+  mlist.querySelectorAll('.ev').forEach(e=>{e.classList.add('in');if(sel&&e.dataset.d<=sel&&sel<=e.dataset.e)e.classList.add('hl')});
 }
+mlist.onclick=e=>{const a=e.target.closest('.ev');if(!a)return;const y=Math.floor(cm/12),m=cm%12,ms=ymd(y,m,1);sel=a.dataset.d<ms?ms:a.dataset.d;drawCal()};
 cg.onclick=e=>{const b=e.target.closest('.cd');if(!b)return;sel=sel===b.dataset.s?null:b.dataset.s;drawCal()};
 cpv.onclick=()=>{cm--;drawCal(-1)};
 cnx.onclick=()=>{cm++;drawCal(1)};
