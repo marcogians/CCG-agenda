@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin calendario</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#10142a,#eef0ff);--mute:light-dark(#555b78,#a3a9c8);--gl:light-dark(rgba(120,130,170,.10),rgba(255,255,255,.08));--gb:light-dark(rgba(20,25,60,.14),rgba(255,255,255,.18));--shc:light-dark(rgba(30,40,90,.10),rgba(0,0,0,.6));--hi:light-dark(#fff,rgba(255,255,255,.18))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:680px;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;transition:background .4s,color .4s}
+h1{font:800 26px Archivo,system-ui,sans-serif;margin:0}
+.top{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
+fieldset{border:1px solid var(--gb);border-radius:22px;margin:0 0 16px;padding:12px 16px 14px;background:linear-gradient(145deg,light-dark(rgba(255,255,255,.9),rgba(255,255,255,.1)),transparent 55%),var(--gl);backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);box-shadow:0 8px 30px var(--shc),inset 0 1px 0 var(--hi)}
+legend{font-weight:700;padding:0 8px}
+label{display:block;font-size:14px;color:var(--mute)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--gb);border-radius:12px;width:100%;min-height:44px;padding:0 12px;margin:4px 0}
+textarea{padding:10px 12px;min-height:0}
+input::placeholder,textarea::placeholder{color:var(--mute)}
+input[type=checkbox]{width:auto;min-height:0;margin-right:8px;accent-color:var(--ink)}
+input[type=color]{width:56px;padding:2px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--gb);background:var(--gl);color:var(--ink);width:100%;margin:4px 0;cursor:pointer;transition:transform .2s,opacity .2s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.5;cursor:default}
+#login button,#setup button,#ok,#save,#avSave,#matSave{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+ul{padding:0;margin:0}
+li{display:flex;gap:6px;align-items:center;border:1px solid var(--gb);border-radius:14px;padding:6px 10px;margin:6px 0;list-style:none;background:var(--gl)}
+li span{flex:1;overflow-wrap:anywhere}
+li button{width:auto;min-height:36px;margin:0;padding:0 12px;font-size:14px}
+li input{margin:0}
+li input:not([type=color]){flex:1}
+#esci{width:auto;min-height:36px;padding:0 14px;font-size:14px;margin:0}
+.thb{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;margin:0 0 0 auto;display:grid;place-items:center;flex:none}
+.thb svg{transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
+.thb[aria-checked=true] svg{transform:rotate(180deg)}
+#msg{position:sticky;bottom:0;margin:8px 0 0;padding:10px 0;background:var(--bg);color:var(--mute);font-size:14px}
+</style></head><body>
+<div class="top"><h1>Admin calendario</h1><button id="esci" type="button" hidden>Esci</button><button id="th" type="button" class="thb" role="switch" aria-checked="false" aria-label="Modalità scura"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button></div>
+<form id="login"><fieldset><legend>Accesso</legend>
+<input id="pw" type="password" placeholder="Password" required autocomplete="current-password">
+<button>Entra</button></fieldset></form>
+<form id="setup" hidden><fieldset><legend>Prima configurazione (una volta sola)</legend>
+<input id="owner" placeholder="Nome utente GitHub" required>
+<input id="repo" placeholder="Nome del repository" required>
+<input id="branch" value="main" required>
+<input id="token" type="password" placeholder="Token (github_pat_…)" required autocomplete="off">
+<input id="newpw" type="password" placeholder="Password admin" required minlength="10" autocomplete="new-password">
+<input id="newpw2" type="password" placeholder="Ripeti la password" required autocomplete="new-password">
+<button>Salva accesso</button></fieldset></form>
+<button id="redo" type="button">Cambia token o password</button>
+<div id="app" hidden>
+<fieldset><legend>Avviso in alto sul sito</legend>
+<textarea id="avTesto" rows="6" placeholder="Una riga per ogni punto dell’elenco"></textarea>
+<label><input type="checkbox" id="avOn"> Mostra l’avviso agli utenti</label>
+<button id="avSave" type="button">Pubblica avviso</button></fieldset>
+<fieldset><legend>Materie</legend>
+<ul id="matList"></ul>
+<button id="matAdd" type="button">+ Aggiungi materia</button>
+<button id="matSave" type="button">Pubblica materie</button></fieldset>
+<form id="form"><fieldset><legend id="title">Nuovo evento</legend>
+<select id="k"><option value="an">Analisi</option><option value="geo">Geometria</option><option value="inf">Informatica</option><option value="fis">Fisica</option><option value="chi">Chimica</option><option value="eco">Economia</option><option value="lez">Lezioni e feste</option></select>
+<label>Inizio<input id="d" type="date" required></label>
+<label>Fine (facoltativa)<input id="e" type="date"></label>
+<input id="n" placeholder="Descrizione (obbligatoria per lezioni e feste)">
+<button id="ok">Aggiungi</button>
+<button type="button" id="cancel">Annulla</button></fieldset></form>
+<button id="save">Pubblica le modifiche su GitHub</button>
+<ul id="list"></ul></div>
+<p id="msg" role="status"></p>
+<script>
+let dk=matchMedia('(prefers-color-scheme:dark)').matches;
+try{const t=localStorage.getItem('g-tema');if(t)dk=t==='dark'}catch(e){}
+function setTh(){document.documentElement.dataset.theme=dk?'dark':'light';th.setAttribute('aria-checked',dk)}
+th.onclick=()=>{dk=!dk;try{localStorage.setItem('g-tema',dk?'dark':'light')}catch(e){}setTh()};setTh();
+let EV=[],sha,edit=null,dirty=false,target,MAT=[],matSha,matT,mdirty=false;
+const say=t=>msg.textContent=t;
+const guess=location.hostname.endsWith('.github.io')?[location.hostname.split('.')[0],location.pathname.split('/')[1]]:['',''];
+owner.value=guess[0];repo.value=guess[1].endsWith('.html')?guess[0]+'.github.io':guess[1];
+async function api(t,opt={}){
+  const r=await fetch(t.url+(opt.method?'':'?ref='+encodeURIComponent(t.branch)),{...opt,cache:'no-store',headers:{Authorization:'Bearer '+t.token,Accept:'application/vnd.github+json'}});
+  if(!r.ok)throw new Error(r.status===401?'Token non valido o scaduto':r.status===404?'Repository, branch o eventi.json non trovato (o il token non vi ha accesso)':r.status===409?'Il file è cambiato su GitHub: ricarica gli eventi e ripeti la modifica':r.status===403?'Permesso negato: serve Contents in lettura e scrittura':'Errore GitHub '+r.status);
+  return r.json();
+}
+function draw(){
+  EV.sort((a,b)=>a.d.localeCompare(b.d));
+  list.replaceChildren(...EV.map(x=>{
+    const li=document.createElement('li'),s=document.createElement('span');
+    s.textContent=x.d+(x.e!==x.d?' → '+x.e:'')+' · '+(k.querySelector(`[value="${x.k}"]`)?.text||x.k)+(x.n?' · '+x.n:'');
+    const b=(label,fn)=>{const el=document.createElement('button');el.textContent=label;el.onclick=fn;return el};
+    li.append(s,b('Modifica',()=>{edit=x;k.value=x.k;d.value=x.d;e.value=x.e;n.value=x.n;title.textContent='Modifica evento';ok.textContent='Conferma modifica';form.scrollIntoView()}),
+      b('Elimina',()=>{if(!confirm('Eliminare questo evento?'))return;EV.splice(EV.indexOf(x),1);if(edit===x)reset();changed()}));
+    return li}));
+}
+function reset(){form.reset();edit=null;title.textContent='Nuovo evento';ok.textContent='Aggiungi'}
+function changed(){dirty=true;draw();say('Modifiche non ancora pubblicate')}
+cancel.onclick=reset;
+const enc=new TextEncoder(),b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function key(p,salt){
+  const m=await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+const at=(c,file)=>({url:`https://api.github.com/repos/${c.owner}/${c.repo}/contents/${file}`,branch:c.branch,token:c.token});
+async function open_(c){
+  const t=at(c,'eventi.json'),f=await api(t);
+  EV=JSON.parse(new TextDecoder().decode(un(f.content.replace(/\s/g,''))));
+  avT=at(c,'avviso.json');
+  try{const r=await api(avT),v=JSON.parse(new TextDecoder().decode(un(r.content.replace(/\s/g,''))));avSha=r.sha;avTesto.value=v.testo||'';avOn.checked=v.visibile!==false}
+  catch(err){avSha=undefined;avTesto.value=DEF;avOn.checked=true}
+  matT=at(c,'materie.json');
+  try{const r=await api(matT),v=JSON.parse(new TextDecoder().decode(un(r.content.replace(/\s/g,''))));matSha=r.sha;MAT=v}
+  catch(err){matSha=undefined;MAT=DEFMAT.map(m=>({...m}))}
+  mdirty=false;drawMat();fillSel();
+  sha=f.sha;target=t;dirty=false;app.hidden=false;esci.hidden=false;login.hidden=setup.hidden=redo.hidden=true;reset();draw();say(EV.length+' eventi caricati');
+}
+let box=null,avT,avSha;
+const DEFMAT=[['an','Analisi','#d81b9c'],['geo','Geometria','#d3231b'],['inf','Informatica','#f2c400'],['fis','Fisica','#0d8043'],['chi','Chimica','#0b69b7'],['eco','Economia','#111111']].map(([k,nome,colore])=>({k,nome,colore}));
+function fillSel(){
+  const cur=k.value;k.replaceChildren(...MAT.map(m=>{const o=document.createElement('option');o.value=m.k;o.textContent=m.nome.trim()||'(senza nome)';return o}));
+  const l=document.createElement('option');l.value='lez';l.textContent='Lezioni e feste';k.append(l);if(cur)k.value=cur;
+}
+function drawMat(){
+  matList.replaceChildren(...MAT.map((m,i)=>{
+    const li=document.createElement('li'),c=document.createElement('input'),n=document.createElement('input'),x=document.createElement('button');
+    c.type='color';c.value=m.colore;c.style.cssText='width:56px;padding:2px';c.setAttribute('aria-label','Colore');
+    c.oninput=()=>{m.colore=c.value;mdirty=true;say('Materie: modifiche non ancora pubblicate')};
+    n.value=m.nome;n.placeholder='Nome materia';
+    n.oninput=()=>{m.nome=n.value;mdirty=true;fillSel();say('Materie: modifiche non ancora pubblicate')};
+    x.textContent='Elimina';
+    x.onclick=()=>{if(EV.some(e=>e.k===m.k))return say('Ci sono eventi con «'+(m.nome||'questa materia')+'»: eliminali o cambiali prima');
+      MAT.splice(i,1);mdirty=true;drawMat();fillSel();say('Materie: modifiche non ancora pubblicate')};
+    li.append(c,n,x);return li}));
+}
+matAdd.onclick=()=>{MAT.push({k:'m'+Date.now().toString(36),nome:'',colore:'#6366f1'});mdirty=true;drawMat();fillSel();matList.lastElementChild.querySelector('input[type=text],input:not([type])').focus()};
+matSave.onclick=async()=>{
+  if(MAT.some(m=>!m.nome.trim()))return say('Dai un nome a tutte le materie');
+  matSave.disabled=true;say('Pubblico le materie…');
+  const bytes=new TextEncoder().encode('[\n'+MAT.map(m=>JSON.stringify({k:m.k,nome:m.nome.trim(),colore:m.colore})).join(',\n')+'\n]\n');
+  try{const r=await api(matT,{method:'PUT',body:JSON.stringify({message:'Aggiorna materie',branch:matT.branch,sha:matSha,content:btoa(String.fromCharCode(...bytes))})});
+    matSha=r.content.sha;mdirty=false;say('Materie pubblicate. Il sito si aggiorna in un paio di minuti.')
+  }catch(err){say(err.message)}
+  matSave.disabled=false;
+};
+const DEF='A gennaio–febbraio gli appelli di Chimica, Fisica ed Economia sono quelli dell’anno precedente.\nAd aprile Economia e Chimica (anno precedente) possono sovrapporsi con esami del I semestre.\nIl calendario indica possibili scambi o spostamenti di date: ricontrolla prima di ogni sessione.';
+avSave.onclick=async()=>{
+  avSave.disabled=true;say('Pubblico l’avviso…');
+  const bytes=new TextEncoder().encode(JSON.stringify({visibile:avOn.checked,testo:avTesto.value.trim()},null,1)+'\n');
+  try{const r=await api(avT,{method:'PUT',body:JSON.stringify({message:'Aggiorna avviso',branch:avT.branch,sha:avSha,content:btoa(String.fromCharCode(...bytes))})});
+    avSha=r.content.sha;say('Avviso pubblicato. Il sito si aggiorna in un paio di minuti.')
+  }catch(err){say(err.message)}
+  avSave.disabled=false;
+};
+fetch('accesso.json',{cache:'no-store'}).then(async r=>{
+  if(r.ok)box=await r.json();
+  else if(r.status===404){login.hidden=redo.hidden=true;setup.hidden=false}
+  else throw 0;
+}).catch(()=>say('Impossibile leggere accesso.json: ricarica la pagina'));
+esci.onclick=()=>{if((dirty||mdirty)&&!confirm('Hai modifiche non pubblicate. Uscire comunque?'))return;dirty=false;EV=[];sha=target=avT=avSha=null;location.href='index.html'};
+redo.onclick=()=>{login.hidden=redo.hidden=true;setup.hidden=false};
+login.onsubmit=async ev=>{ev.preventDefault();
+  if(!box)return say('Attendi un momento e riprova');
+  say('Verifico…');let c;
+  try{c=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(box.iv)},await key(pw.value,un(box.salt)),un(box.data))))}
+  catch{return say('Password errata')}
+  try{await open_(c);pw.value=''}catch(err){say(err.message)}
+};
+setup.onsubmit=async ev=>{ev.preventDefault();
+  if(newpw.value!==newpw2.value)return say('Le due password non coincidono');
+  const c={owner:owner.value.trim(),repo:repo.value.trim(),branch:branch.value.trim(),token:token.value.trim()};
+  say('Configuro…');
+  try{
+    await api(at(c,'eventi.json'));
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(newpw.value,salt),enc.encode(JSON.stringify(c)));
+    const t=at(c,'accesso.json'),old=await api(t).catch(()=>null);
+    await api(t,{method:'PUT',body:JSON.stringify({message:'Configura accesso admin',branch:c.branch,sha:old?.sha,content:btoa(JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(data)}))})});
+    setup.reset();await open_(c);say('Accesso salvato. Tra un paio di minuti basterà la password.');
+  }catch(err){say(err.message)}
+};
+form.onsubmit=ev=>{ev.preventDefault();
+  const x={k:k.value,d:d.value,e:e.value||d.value,n:n.value.trim()};
+  if(x.e<x.d)return say('La data di fine precede quella di inizio');
+  if(x.k==='lez'&&!x.n)return say('Scrivi una descrizione');
+  if(edit)Object.assign(edit,x);else EV.push(x);
+  reset();changed();
+};
+save.onclick=async()=>{
+  save.disabled=true;say('Pubblico…');
+  const bytes=new TextEncoder().encode('[\n'+EV.map(x=>JSON.stringify(x)).join(',\n')+'\n]\n');
+  try{const r=await api(target,{method:'PUT',body:JSON.stringify({message:'Aggiorna eventi',branch:target.branch,sha,content:btoa(String.fromCharCode(...bytes))})});
+    sha=r.content.sha;dirty=false;say('Pubblicato. Il sito si aggiorna in un paio di minuti.')
+  }catch(err){say(err.message)}
+  save.disabled=false;
+};
+onbeforeunload=ev=>{if(dirty||mdirty)ev.preventDefault()};
+</script></body></html>
